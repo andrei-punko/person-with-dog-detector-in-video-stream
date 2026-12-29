@@ -271,7 +271,8 @@ fixture videos and checks the saved screenshots. It picks model weights automati
 - otherwise the test is skipped with a hint on how to get the weights.
 
 Place `models/yolo26l.pt` into `models/` (step 4 above) to run it; the `PDD_TEST_MODEL` and `PDD_TEST_DEVICE`
-environment variables override the model path and the device. To run only the unit tests: `pytest -m "not e2e"`.
+environment variables override the model path and the device. CI runs only the unit tests (`pytest -m "not e2e"`);
+the e2e test is run locally: `pytest -m e2e`.
 
 ## Appendixes
 

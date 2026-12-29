@@ -26,10 +26,8 @@ jobs:
         # Устанавливаем фреймворк тестирования и линтер
         pip install pytest flake8
         # opencv-python-headless критичен для CI, так как на серверах GitHub нет графического экрана
-        pip install ultralytics opencv-python-headless numpy pyyaml
-
-    - name: Download YOLO model weights for the video analyzer test
-      run: python -c "from ultralytics import YOLO; YOLO('models/yolo26l.pt')"
+        # ultralytics (и torch) не нужны: e2e-тест анализатора видео в CI не запускается, см. шаг pytest
+        pip install opencv-python-headless numpy pyyaml
 
     - name: Lint with flake8
       run: |
@@ -38,5 +36,6 @@ jobs:
 
     - name: Run tests with pytest
       run: |
-        # Запуск тестов. Флаг -v выведет детальный отчет по каждому тесту.
-        pytest -v
+        # Только юнит-тесты. e2e-тест видеоанализатора требует весов модели и GPU/CPU-инференса,
+        # он запускается локально: pytest -m e2e (см. README, раздел Tests).
+        pytest -v -m "not e2e"
