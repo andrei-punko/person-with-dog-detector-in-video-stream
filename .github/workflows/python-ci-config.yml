@@ -28,6 +28,9 @@ jobs:
         # opencv-python-headless критичен для CI, так как на серверах GitHub нет графического экрана
         pip install ultralytics opencv-python-headless numpy pyyaml
 
+    - name: Download YOLO model weights for the video analyzer test
+      run: python -c "from ultralytics import YOLO; YOLO('models/yolo26l.pt')"
+
     - name: Lint with flake8
       run: |
         # Быстрая проверка синтаксиса (вызовет ошибку сборки, если код сломан)

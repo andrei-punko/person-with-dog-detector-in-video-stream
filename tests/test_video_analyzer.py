@@ -4,12 +4,15 @@ import sys
 import pytest
 import cv2
 
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+ENGINE_PATH = os.path.join(PROJECT_ROOT, "models", "yolo26l.engine")
+PT_PATH = os.path.join(PROJECT_ROOT, "models", "yolo26l.pt")
+
 
 def get_gpu_python():
     """Return path to python binary inside venv-gpu if available, else sys.executable."""
-    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    win_py = os.path.join(root_dir, "venv-gpu", "Scripts", "python.exe")
-    nix_py = os.path.join(root_dir, "venv-gpu", "bin", "python")
+    win_py = os.path.join(PROJECT_ROOT, "venv-gpu", "Scripts", "python.exe")
+    nix_py = os.path.join(PROJECT_ROOT, "venv-gpu", "bin", "python")
     if os.path.exists(win_py):
         return win_py
     if os.path.exists(nix_py):
@@ -29,6 +32,26 @@ def is_cuda_available_in_venv(python_bin):
         return res.stdout.strip() == "True"
     except Exception:
         return False
+
+
+def resolve_model(python_bin):
+    """Pick the model weights and device for the video analyzer test.
+
+    Order: PDD_TEST_MODEL env var, TensorRT engine (requires CUDA), PyTorch weights
+    (CUDA when available, CPU otherwise). Returns None when no weights are found.
+    """
+    cuda = is_cuda_available_in_venv(python_bin)
+    default_device = "cuda:0" if cuda else "cpu"
+
+    model = os.environ.get("PDD_TEST_MODEL")
+    if model:
+        return os.path.abspath(model), os.environ.get("PDD_TEST_DEVICE") or default_device
+
+    if cuda and os.path.exists(ENGINE_PATH):
+        return ENGINE_PATH, os.environ.get("PDD_TEST_DEVICE") or "cuda:0"
+    if os.path.exists(PT_PATH):
+        return PT_PATH, os.environ.get("PDD_TEST_DEVICE") or default_device
+    return None
 
 
 def verify_screenshot(screenshot_path, reference_path, test_name):
@@ -68,28 +91,31 @@ def run_video_analyzer_test(python_bin, video_path, reference_path, cfg_file, sc
     verify_screenshot(saved_screenshots[0], reference_path, os.path.basename(video_path))
 
 
+@pytest.mark.e2e
 def test_video_analyzer(tmp_path):
     """Test that video analyzer processes night and day videos and saves matching screenshots."""
     python_bin = get_gpu_python()
-    # if not is_cuda_available_in_venv(python_bin):
-    #     pytest.skip(reason="CUDA GPU is not available in venv-gpu")
+    resolved = resolve_model(python_bin)
+    if resolved is None:
+        pytest.skip(
+            "YOLO model weights not found: place models/yolo26l.pt into models/ (see README) "
+            "or export models/yolo26l.engine with utils/convert-model-to-engine.py"
+        )
+    model_path, device = resolved
 
     screenshots_dir = tmp_path / "screenshots"
     cfg_file = tmp_path / "override.yaml"
 
-    # Формируем базовый конфиг
+    # Override only screenshot settings and the model: the rest comes from config.yaml
     config_content = (
         f"screenshots:\n"
         f"  dir: {screenshots_dir.as_posix()}\n"
         f"  jpeg_quality: 75\n"
         f"  max_width: 1920\n"
+        f"model:\n"
+        f"  path: {model_path}\n"
+        f"  device: {device}\n"
     )
-
-    # Если мы в CI, не стираем, а ДОБАВЛЯЕМ настройки модели к тексту
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        config_content += f"model:\n  path: models/yolo26l.pt\n  device: cpu\n"
-
-    # Записываем всё один-единственный раз
     cfg_file.write_text(config_content, encoding="utf-8")
 
     # Night video test

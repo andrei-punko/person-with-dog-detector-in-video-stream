@@ -263,6 +263,16 @@ pytest
 The tests cover the `pdd` package (config, URL redaction, screenshot saving, detection filtering, pair tracking,
 threaded stream capture) and need neither a GPU nor a camera.
 
+`tests/test_video_analyzer.py` is an end-to-end test (marked `e2e`): it runs `video-analyzer.py` on the night and day
+fixture videos and checks the saved screenshots. It picks model weights automatically:
+
+- `models/yolo26l.engine` with CUDA, if the TensorRT engine is present and the GPU is available;
+- otherwise `models/yolo26l.pt` (CUDA when available, CPU otherwise), if the PyTorch weights are present;
+- otherwise the test is skipped with a hint on how to get the weights.
+
+Place `models/yolo26l.pt` into `models/` (step 4 above) to run it; the `PDD_TEST_MODEL` and `PDD_TEST_DEVICE`
+environment variables override the model path and the device. To run only the unit tests: `pytest -m "not e2e"`.
+
 ## Appendixes
 
 ### Verify is CUDA installed properly
